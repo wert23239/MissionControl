@@ -429,6 +429,10 @@ notebook:`<h2 class="panel-title">📋 Notebook</h2>
 <button id="noteAdd" onclick="addNote()">Add</button>
 </div>
 <div id="noteSaveStatus" role="status" aria-live="polite" style="font-size:12px;color:#998eb5;margin-bottom:10px"></div>
+<div class="notes-input">
+<input type="search" id="noteSearch" aria-label="Search notes by text or category" placeholder="Search notes…" oninput="renderNotes()">
+</div>
+<div id="noteSearchStatus" role="status" aria-live="polite" style="font-size:12px;color:#998eb5;margin-bottom:10px"></div>
 <div class="filter-tabs" id="filterTabs"></div>
 <div id="notesList"></div>
 </div>
@@ -2295,8 +2299,15 @@ function renderNotes(){
   if(tabs)tabs.innerHTML=cats.map(c=>`<button class="filter-tab${c===noteFilter?' active':''}" onclick="noteFilter=${inlineJsString(c)};renderNotes()">${escapeHtml(c)}</button>`).join('');
   const list=document.getElementById('notesList');
   if(!list)return;
-  const filtered=noteFilter==='All'?notes:notes.filter(n=>n.cat===noteFilter);
-  if(!filtered.length){list.innerHTML='<div class="empty-state">📝 No notes yet — start dumping!</div>';return}
+  const query=(document.getElementById('noteSearch')?.value||'').trim().toLocaleLowerCase();
+  const categoryNotes=noteFilter==='All'?notes:notes.filter(n=>n.cat===noteFilter);
+  const filtered=categoryNotes.filter(n=>!query||n.text.toLocaleLowerCase().includes(query)||n.cat.toLocaleLowerCase().includes(query));
+  const searchStatus=document.getElementById('noteSearchStatus');
+  if(searchStatus)searchStatus.textContent=query?`${filtered.length} of ${categoryNotes.length} notes match.`:'';
+  if(!filtered.length){
+    list.innerHTML=query?'<div class="empty-state">No matching notes — clear the search or choose another category.</div>':'<div class="empty-state">📝 No notes yet — start dumping!</div>';
+    return;
+  }
   list.innerHTML=filtered.map((n,i)=>{
     const idx=notes.indexOf(n);
     const t=new Date(n.time);

@@ -1,0 +1,8 @@
+StemCrate uses the following open-source software:
+Demucs Web by timcsy (MIT): https://github.com/timcsy/demucs-web
+HTDemucs by Meta / Demucs contributors (MIT): https://github.com/facebookresearch/demucs
+ONNX Runtime Web by Microsoft (MIT): https://github.com/microsoft/onnxruntime
+fflate by Arjun Barrett (MIT): https://github.com/101arrowz/fflate
+Vite (MIT): https://github.com/vitejs/vite
+Font families DM Sans and Space Grotesk are served by Google Fonts under the SIL Open Font License.
+Model distributed by timcsy: https://huggingface.co/timcsy/demucs-web-onnx

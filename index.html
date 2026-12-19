@@ -445,8 +445,9 @@ notebook:`<h2 class="panel-title">📋 Notebook</h2>
 <option value="General">General</option><option value="OpenClaw">OpenClaw</option><option value="Book">Book</option>
 <option value="Work">Work</option><option value="Social">Social</option><option value="Workout">Workout</option><option value="Home">Home</option>
 </select>
-<button onclick="addJournalEntry()">Add</button>
+<button id="journalAdd" onclick="addJournalEntry()">Add</button>
 </div>
+<p id="journalSaveStatus" role="status" aria-live="polite" style="font-size:12px;color:#a99bbb"></p>
 <div class="filter-tabs" id="journalFilterTabs"></div>
 <div id="journalList"></div>
 </div>`,
@@ -2329,14 +2330,32 @@ function renderNotes(){
 // Journal / Ta-da List
 const jCatColors={General:'#e879f9',OpenClaw:'#a855f7',Book:'#22c55e',Work:'#f59e0b',Social:'#ec4899',Workout:'#ef4444',Home:'#22d3ee'};
 let journalFilter='All';
+let journalSaving=false;
 async function addJournalEntry(){
+  if(journalSaving)return;
   const input=document.getElementById('journalInput');
   const text=input.value.trim();if(!text)return;
+  const draft=input.value;
   const cat=document.getElementById('journalCat').value;
-  input.value='';
+  const button=document.getElementById('journalAdd');
+  const status=document.getElementById('journalSaveStatus');
   const today=localDateKey();
-  await fetch(SB_URL+'/rest/v1/journal',{method:'POST',headers:{...sbHeaders,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({entry:text,date:today,category:cat})});
-  renderJournal();
+  journalSaving=true;
+  if(button)button.disabled=true;
+  if(status)status.textContent='Saving entry…';
+  try{
+    const response=await fetch(SB_URL+'/rest/v1/journal',{method:'POST',headers:{...sbHeaders,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({entry:text,date:today,category:cat})});
+    if(!response.ok)throw new Error('Journal save rejected');
+    // Keep anything typed while the original entry was being saved.
+    if(input.value===draft)input.value='';
+    if(status)status.textContent='Entry saved.';
+    renderJournal();
+  }catch(e){
+    if(status)status.textContent='Could not save entry. Your draft is kept — try again.';
+  }finally{
+    journalSaving=false;
+    if(button)button.disabled=false;
+  }
 }
 async function renderJournal(){
   const list=document.getElementById('journalList');

@@ -6,7 +6,7 @@ const vm = require('node:vm');
 const html = fs.readFileSync('index.html', 'utf8');
 const dateHelper = html.slice(html.indexOf('function localDateKey('), html.indexOf('async function sbGet('));
 const activity = html.slice(html.indexOf('async function loadRecentActivity('), html.indexOf('\nloadRecentActivity();'));
-const addEntry = html.slice(html.indexOf('async function addJournalEntry('), html.indexOf('async function renderJournal('));
+const addEntry = html.slice(html.indexOf('let journalSaving=false;'), html.indexOf('async function renderJournal('));
 
 async function journalAt(instant, zone, dates) {
   const previousZone = process.env.TZ;

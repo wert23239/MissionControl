@@ -449,6 +449,7 @@ notebook:`<h2 class="panel-title">📋 Notebook</h2>
 </div>
 <p id="journalSaveStatus" role="status" aria-live="polite" style="font-size:12px;color:#a99bbb"></p>
 <div class="filter-tabs" id="journalFilterTabs"></div>
+<p id="journalDeleteStatus" role="status" aria-live="polite" style="font-size:12px;color:#a99bbb"></p>
 <div id="journalList"></div>
 </div>`,
 
@@ -2377,16 +2378,35 @@ async function renderJournal(){
       html+=`<div class="card" style="margin-bottom:12px;padding:12px 16px"><h4 style="color:#f59e0b;margin-bottom:8px;font-size:13px">${label}</h4>`;
       grouped[date].forEach(e=>{
         const cc=jCatColors[e.category||'General']||'#e879f9';
-        html+=`<div style="display:flex;align-items:flex-start;gap:8px;margin-bottom:6px"><span style="color:#22c55e;font-size:16px">✓</span><span style="font-size:13px;line-height:1.5;color:#d4c4f0">${escapeHtml(e.entry)}</span><span style="font-size:10px;color:${cc};background:${cc}22;padding:1px 6px;border-radius:4px;white-space:nowrap;margin-left:4px">${escapeHtml(e.category||'General')}</span><button onclick="deleteJournal(${e.id})" style="margin-left:auto;background:none;border:none;color:#665c78;cursor:pointer;font-size:12px;opacity:0.5">×</button></div>`;
+        html+=`<div style="display:flex;align-items:flex-start;gap:8px;margin-bottom:6px"><span style="color:#22c55e;font-size:16px">✓</span><span style="font-size:13px;line-height:1.5;color:#d4c4f0">${escapeHtml(e.entry)}</span><span style="font-size:10px;color:${cc};background:${cc}22;padding:1px 6px;border-radius:4px;white-space:nowrap;margin-left:4px">${escapeHtml(e.category||'General')}</span><button aria-label="Delete journal entry" data-journal-delete-id="${escapeHtml(e.id)}" ${journalDeleting.has(String(e.id))?'disabled':''} onclick="deleteJournal(${inlineJsString(e.id)},this)" style="margin-left:auto;background:none;border:none;color:#665c78;cursor:pointer;font-size:12px;opacity:0.5">×</button></div>`;
       });
       html+=`</div>`;
     });
     list.innerHTML=html;
   }catch(e){list.innerHTML='<div class="empty-state">Failed to load journal</div>'}
 }
-async function deleteJournal(id){
-  await fetch(SB_URL+'/rest/v1/journal?id=eq.'+id,{method:'DELETE',headers:{...sbHeaders,'Prefer':'return=minimal'}});
-  renderJournal();
+const journalDeleting=new Set();
+async function deleteJournal(id,button){
+  const key=String(id);
+  if(journalDeleting.has(key))return;
+  journalDeleting.add(key);
+  if(button)button.disabled=true;
+  const status=document.getElementById('journalDeleteStatus');
+  if(status)status.textContent='Deleting entry…';
+  try{
+    const response=await fetch(SB_URL+'/rest/v1/journal?id=eq.'+encodeURIComponent(key),{method:'DELETE',headers:{...sbHeaders,'Prefer':'return=minimal'}});
+    if(!response.ok)throw new Error('Journal deletion rejected');
+    if(status)status.textContent='Entry deleted.';
+    renderJournal();
+  }catch(e){
+    if(status)status.textContent='Could not delete entry. Your entry is kept — try again.';
+  }finally{
+    journalDeleting.delete(key);
+    if(button)button.disabled=false;
+    document.querySelectorAll('[data-journal-delete-id]').forEach(control=>{
+      if(control.dataset.journalDeleteId===key)control.disabled=false;
+    });
+  }
 }
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&document.activeElement?.id==='journalInput')addJournalEntry()});
 

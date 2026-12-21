@@ -450,6 +450,7 @@ notebook:`<h2 class="panel-title">📋 Notebook</h2>
 <p id="journalSaveStatus" role="status" aria-live="polite" style="font-size:12px;color:#a99bbb"></p>
 <div class="filter-tabs" id="journalFilterTabs"></div>
 <p id="journalDeleteStatus" role="status" aria-live="polite" style="font-size:12px;color:#a99bbb"></p>
+<div id="journalLoadError" hidden><span id="journalLoadStatus" role="status" aria-live="polite"></span> <button onclick="renderJournal()">Retry loading journal</button></div>
 <div id="journalList"></div>
 </div>`,
 
@@ -2361,9 +2362,15 @@ async function addJournalEntry(){
 async function renderJournal(){
   const list=document.getElementById('journalList');
   if(!list)return;
+  const error=document.getElementById('journalLoadError');
+  const status=document.getElementById('journalLoadStatus');
   try{
     const r=await fetch(SB_URL+'/rest/v1/journal?order=created_at.desc&limit=100',{headers:sbHeaders});
-    const entries=r.ok?await r.json():[];
+    if(!r.ok)throw new Error('Journal load rejected');
+    const entries=await r.json();
+    if(!Array.isArray(entries))throw new Error('Invalid journal response');
+    if(error)error.hidden=true;
+    if(status)status.textContent='';
     if(!entries.length){list.innerHTML='<div class="empty-state">🎉 No entries yet — tell Alex what you did today!</div>';return}
     const cats=['All',...new Set(entries.map(e=>e.category||'General'))];
     const tabs=document.getElementById('journalFilterTabs');
@@ -2383,7 +2390,12 @@ async function renderJournal(){
       html+=`</div>`;
     });
     list.innerHTML=html;
-  }catch(e){list.innerHTML='<div class="empty-state">Failed to load journal</div>'}
+  }catch(e){
+    // Keep the last successful view; a failed refresh does not mean entries vanished.
+    if(!list.innerHTML)list.innerHTML='<div class="empty-state">Journal entries could not be loaded.</div>';
+    if(status)status.textContent='Could not refresh journal. Please retry.';
+    if(error)error.hidden=false;
+  }
 }
 const journalDeleting=new Set();
 async function deleteJournal(id,button){

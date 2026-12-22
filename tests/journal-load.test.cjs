@@ -67,3 +67,41 @@ test('journal load is safe when the panel is not mounted', async () => {
   context.fetch = () => { throw new Error('Should not fetch'); };
   await context.renderJournal();
 });
+
+test('removing the last entry in a selected category reveals remaining journal entries', async () => {
+  const { context, elements } = mount();
+  context.journalFilter = 'Book';
+  context.fetch = async () => ({ ok: true, json: async () => [
+    { id: 'work-1', date: '2026-12-21', entry: 'Shipped the dashboard', category: 'Work' },
+  ] });
+  await context.renderJournal();
+  assert.equal(context.journalFilter, 'All');
+  assert.match(elements.journalList.innerHTML, /Shipped the dashboard/);
+  assert.match(elements.journalFilterTabs.innerHTML, /class="filter-btn active"[^>]*>All/);
+  assert.doesNotMatch(elements.journalFilterTabs.innerHTML, />Book</);
+});
+
+test('empty journal clears obsolete category tabs and resets the selected filter', async () => {
+  const { context, elements } = mount();
+  context.journalFilter = 'Book';
+  elements.journalFilterTabs.innerHTML = '<button>Book</button>';
+  context.fetch = async () => ({ ok: true, json: async () => [] });
+  await context.renderJournal();
+  assert.equal(context.journalFilter, 'All');
+  assert.doesNotMatch(elements.journalFilterTabs.innerHTML, />Book</);
+  assert.match(elements.journalList.innerHTML, /No entries yet/);
+});
+
+test('refresh retains a selected category while it still has entries', async () => {
+  const { context, elements } = mount();
+  context.journalFilter = 'Book';
+  context.fetch = async () => ({ ok: true, json: async () => [
+    { id: 'book-1', date: '2026-12-21', entry: 'Edited a chapter', category: 'Book' },
+    { id: 'work-1', date: '2026-12-21', entry: 'Shipped the dashboard', category: 'Work' },
+  ] });
+  await context.renderJournal();
+  assert.equal(context.journalFilter, 'Book');
+  assert.match(elements.journalList.innerHTML, /Edited a chapter/);
+  assert.doesNotMatch(elements.journalList.innerHTML, /Shipped the dashboard/);
+  assert.match(elements.journalFilterTabs.innerHTML, /class="filter-btn active"[^>]*>Book/);
+});

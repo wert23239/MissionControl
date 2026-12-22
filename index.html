@@ -2371,10 +2371,12 @@ async function renderJournal(){
     if(!Array.isArray(entries))throw new Error('Invalid journal response');
     if(error)error.hidden=true;
     if(status)status.textContent='';
-    if(!entries.length){list.innerHTML='<div class="empty-state">🎉 No entries yet — tell Alex what you did today!</div>';return}
     const cats=['All',...new Set(entries.map(e=>e.category||'General'))];
+    // A deleted category must not leave the journal stuck on an invisible filter.
+    if(!cats.includes(journalFilter))journalFilter='All';
     const tabs=document.getElementById('journalFilterTabs');
     if(tabs)tabs.innerHTML=cats.map(c=>`<button class="filter-btn${journalFilter===c?' active':''}" onclick="journalFilter=${inlineJsString(c)};renderJournal()">${escapeHtml(c)}</button>`).join('');
+    if(!entries.length){list.innerHTML='<div class="empty-state">🎉 No entries yet — tell Alex what you did today!</div>';return}
     const filtered=journalFilter==='All'?entries:entries.filter(e=>(e.category||'General')===journalFilter);
     const grouped={};
     filtered.forEach(e=>{const d=e.date||'Unknown';if(!grouped[d])grouped[d]=[];grouped[d].push(e)});

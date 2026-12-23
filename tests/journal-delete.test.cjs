@@ -69,7 +69,7 @@ test('journal delete completes safely when the panel has unmounted', async () =>
 });
 
 test('rendered UUID deletion controls invoke the handler with a string ID and button', async () => {
-  const source = html.slice(html.indexOf('async function renderJournal('), html.indexOf('\ndocument.addEventListener', html.indexOf('async function deleteJournal(')));
+  const source = html.slice(html.indexOf('let journalLoadRequest=0;'), html.indexOf('\ndocument.addEventListener', html.indexOf('async function deleteJournal(')));
   const list = { innerHTML: '' };
   const context = {
     document: { getElementById: id => id === 'journalList' ? list : null },

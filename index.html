@@ -2359,15 +2359,19 @@ async function addJournalEntry(){
     if(button)button.disabled=false;
   }
 }
+let journalLoadRequest=0;
 async function renderJournal(){
   const list=document.getElementById('journalList');
   if(!list)return;
+  // Only the latest refresh may update entries, filters, or retry feedback.
+  const request=++journalLoadRequest;
   const error=document.getElementById('journalLoadError');
   const status=document.getElementById('journalLoadStatus');
   try{
     const r=await fetch(SB_URL+'/rest/v1/journal?order=created_at.desc&limit=100',{headers:sbHeaders});
     if(!r.ok)throw new Error('Journal load rejected');
     const entries=await r.json();
+    if(request!==journalLoadRequest)return;
     if(!Array.isArray(entries))throw new Error('Invalid journal response');
     if(error)error.hidden=true;
     if(status)status.textContent='';
@@ -2393,6 +2397,7 @@ async function renderJournal(){
     });
     list.innerHTML=html;
   }catch(e){
+    if(request!==journalLoadRequest)return;
     // Keep the last successful view; a failed refresh does not mean entries vanished.
     if(!list.innerHTML)list.innerHTML='<div class="empty-state">Journal entries could not be loaded.</div>';
     if(status)status.textContent='Could not refresh journal. Please retry.';

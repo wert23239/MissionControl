@@ -3373,15 +3373,20 @@ async function toggleBingo(i){
 // Calendar (Supabase-backed)
 let calCache=[];
 let calLoadFailed=false;
+let calLoadRequest=0;
 async function loadCalFromSupabase(){
+  const request=++calLoadRequest;
   try{
     const r=await fetch(SB_URL+'/rest/v1/calendar?order=date',{headers:sbHeaders});
+    if(request!==calLoadRequest)return;
     if(!r.ok)throw new Error('Calendar fetch HTTP '+r.status);
     const events=await r.json();
+    if(request!==calLoadRequest)return;
     if(!Array.isArray(events))throw new Error('Invalid calendar response');
     calCache=events;
     calLoadFailed=false;
   }catch(e){
+    if(request!==calLoadRequest)return;
     // A failed refresh is not an empty calendar. Keep the last successful data.
     calLoadFailed=true;
   }

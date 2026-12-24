@@ -90,3 +90,70 @@ test('deleting the last event clears its month-grid marker as well as the list',
   assert.doesNotMatch(app.elements.calMonthGrid.innerHTML, /calGridClickDay/);
   assert.match(app.elements.calList.innerHTML, /No events yet/);
 });
+
+function deferred() {
+  let resolve, reject;
+  const promise = new Promise((yes, no) => { resolve = yes; reject = no; });
+  return { promise, resolve, reject };
+}
+const response = events => ({ ok: true, json: async () => events });
+const currentEvents = [{ id: 'current', date: '2026-11-12', event: 'Current event' }];
+const staleEvents = [{ id: 'deleted', date: '2026-11-13', event: 'Deleted event' }];
+
+test('older calendar refresh cannot restore deleted events or grid markers', async () => {
+  const app = mount();
+  const older = deferred();
+  app.context.fetch = () => older.promise;
+  const pending = app.context.loadCalFromSupabase();
+  app.context.fetch = async () => response(currentEvents);
+  await app.context.loadCalFromSupabase();
+  older.resolve(response(staleEvents));
+  await pending;
+  app.context.renderCal();
+  assert.deepEqual(app.cache(), currentEvents);
+  assert.match(app.elements.calList.innerHTML, /Current event/);
+  assert.doesNotMatch(app.elements.calList.innerHTML, /Deleted event/);
+  assert.doesNotMatch(app.elements.calMonthGrid.innerHTML, /calGridClickDay\('2026-11-13'\)/);
+});
+
+test('superseded calendar JSON parsing cannot overwrite the latest events', async () => {
+  const app = mount();
+  const body = deferred();
+  const parsing = deferred();
+  app.context.fetch = async () => ({ ok: true, json: () => { parsing.resolve(); return body.promise; } });
+  const pending = app.context.loadCalFromSupabase();
+  await parsing.promise;
+  app.context.fetch = async () => response(currentEvents);
+  await app.context.loadCalFromSupabase();
+  body.resolve(staleEvents);
+  await pending;
+  assert.deepEqual(app.cache(), currentEvents);
+});
+
+test('older calendar failure cannot show retry feedback after a newer success', async () => {
+  const app = mount();
+  const older = deferred();
+  app.context.fetch = () => older.promise;
+  const pending = app.context.loadCalFromSupabase();
+  app.context.fetch = async () => response(currentEvents);
+  await app.context.loadCalFromSupabase();
+  older.reject(new Error('Offline'));
+  await pending;
+  assert.deepEqual(app.cache(), currentEvents);
+  assert.equal(app.elements.calLoadStatus.textContent, '');
+});
+
+test('older calendar success cannot clear the latest failure feedback', async () => {
+  const app = mount();
+  const older = deferred();
+  app.context.fetch = () => older.promise;
+  const pending = app.context.loadCalFromSupabase();
+  app.context.fetch = async () => ({ ok: false, status: 503 });
+  await app.context.loadCalFromSupabase();
+  older.resolve(response(staleEvents));
+  await pending;
+  assert.deepEqual(app.cache(), []);
+  assert.match(app.elements.calLoadStatus.textContent, /Could not refresh events/);
+  app.context.renderCal();
+  assert.match(app.elements.calList.innerHTML, /Events could not be loaded/);
+});

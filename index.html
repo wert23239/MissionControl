@@ -2259,7 +2259,7 @@ async function addNote(){
     if(button)button.disabled=false;
   }
 }
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&document.activeElement?.id==='noteInput')addNote()});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&document.activeElement?.id==='noteInput'){if(e.isComposing||e.keyCode===229)return;addNote()}});
 
 const noteDeleting=new Set();
 function noteDeleteKey(note){return JSON.stringify(note.id!=null?['id',note.id]:['local',note.time,note.text,note.cat])}
@@ -2427,7 +2427,7 @@ async function deleteJournal(id,button){
     });
   }
 }
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&document.activeElement?.id==='journalInput')addJournalEntry()});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&document.activeElement?.id==='journalInput'){if(e.isComposing||e.keyCode===229)return;addJournalEntry()}});
 
 // Tasks (Supabase)
 let tasksCache=[];
@@ -2447,7 +2447,7 @@ async function addTask(){
   input.value='';document.getElementById('taskDue').value='';
   loadTasks();
 }
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&document.activeElement?.id==='taskInput')addTask()});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&document.activeElement?.id==='taskInput'){if(e.isComposing||e.keyCode===229)return;addTask()}});
 async function advanceTask(id){
   const t=tasksCache.find(x=>x.id===id);if(!t)return;
   const next=t.status==='todo'?'in_progress':t.status==='in_progress'?'done':null;
@@ -3426,7 +3426,7 @@ async function addCal(){
   await loadCalFromSupabase();
   renderCal();
 }
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&document.activeElement?.id==='calEvent')addCal()});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&document.activeElement?.id==='calEvent'){if(e.isComposing||e.keyCode===229)return;addCal()}});
 const calDeleting=new Set();
 async function deleteCal(id,button){
   const key=String(id);

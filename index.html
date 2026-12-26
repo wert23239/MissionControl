@@ -414,8 +414,9 @@ notebook:`<h2 class="panel-title">📋 Notebook</h2>
 <select id="taskTag" style="background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.08);border-radius:10px;padding:10px 14px;color:#e8e0f0;font-family:inherit;font-size:13px;min-width:100px">
 <option value="human">human</option><option value="infra">infra</option><option value="design">design</option><option value="book">book</option>
 </select>
-<button onclick="addTask()">Add</button>
+<button id="taskAdd" onclick="addTask()">Add</button>
 </div>
+<div id="taskSaveStatus" role="status" aria-live="polite" style="font-size:12px;color:#d4c4f0;margin-bottom:12px"></div>
 <div id="taskDailyTodo"></div>
 <div id="taskStats" class="stats"></div>
 <div id="taskKanban" class="grid3"></div>
@@ -2438,14 +2439,35 @@ async function loadTasks(){
   }catch(e){tasksCache=[];}
   renderTasks();
 }
+let taskSaving=false;
 async function addTask(){
+  if(taskSaving)return;
   const input=document.getElementById('taskInput');
   const title=input.value.trim();if(!title)return;
-  const due=document.getElementById('taskDue').value||null;
+  const draft=input.value;
+  const dueInput=document.getElementById('taskDue');
+  const due=dueInput.value||null;
   const tag=document.getElementById('taskTag').value;
-  await sbInsert('tasks',{title,status:'todo',tag,due_date:due});
-  input.value='';document.getElementById('taskDue').value='';
-  loadTasks();
+  const button=document.getElementById('taskAdd');
+  const status=document.getElementById('taskSaveStatus');
+  taskSaving=true;
+  if(button)button.disabled=true;
+  if(status)status.textContent='Saving task…';
+  try{
+    const response=await fetch(SB_URL+'/rest/v1/tasks',{method:'POST',headers:{...sbHeaders,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({title,status:'todo',tag,due_date:due})});
+    if(!response.ok)throw new Error('Task save rejected');
+    // Treat title, due date, and tag as one draft; do not partially erase newer edits.
+    if(input.value===draft&&dueInput.value===(due||'')&&document.getElementById('taskTag').value===tag){
+      input.value='';dueInput.value='';
+    }
+    if(status)status.textContent='Task saved.';
+    loadTasks();
+  }catch(e){
+    if(status)status.textContent='Could not save task. Your draft is kept — try again.';
+  }finally{
+    taskSaving=false;
+    if(button)button.disabled=false;
+  }
 }
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&document.activeElement?.id==='taskInput'){if(e.isComposing||e.keyCode===229)return;addTask()}});
 async function advanceTask(id){

@@ -417,6 +417,8 @@ notebook:`<h2 class="panel-title">📋 Notebook</h2>
 <button id="taskAdd" onclick="addTask()">Add</button>
 </div>
 <div id="taskSaveStatus" role="status" aria-live="polite" style="font-size:12px;color:#d4c4f0;margin-bottom:12px"></div>
+<div id="taskLoadStatus" role="status" aria-live="polite" style="font-size:12px;color:#e879f9;margin-bottom:12px"></div>
+<button id="taskLoadRetry" onclick="loadTasks()" hidden>Retry loading tasks</button>
 <div id="taskDailyTodo"></div>
 <div id="taskStats" class="stats"></div>
 <div id="taskKanban" class="grid3"></div>
@@ -2432,11 +2434,29 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&document.activeEleme
 
 // Tasks (Supabase)
 let tasksCache=[];
+let tasksLoaded=false;
+let taskLoadFailed=false;
+let taskLoadRequest=0;
 async function loadTasks(){
+  const request=++taskLoadRequest;
   try{
     const r=await fetch(SB_URL+'/rest/v1/tasks?order=created_at.desc',{headers:sbHeaders});
-    tasksCache=r.ok?await r.json():[];
-  }catch(e){tasksCache=[];}
+    if(request!==taskLoadRequest)return;
+    if(!r.ok)throw new Error('Task refresh rejected');
+    const tasks=await r.json();
+    if(request!==taskLoadRequest)return;
+    if(!Array.isArray(tasks))throw new Error('Invalid task response');
+    tasksCache=tasks;
+    tasksLoaded=true;
+    taskLoadFailed=false;
+  }catch(e){
+    if(request!==taskLoadRequest)return;
+    taskLoadFailed=true;
+  }
+  const status=document.getElementById('taskLoadStatus');
+  if(status)status.textContent=taskLoadFailed?'Could not refresh tasks. '+(tasksLoaded?'Showing the last loaded tasks.':'Tasks could not be loaded.')+' Try again.':'';
+  const retry=document.getElementById('taskLoadRetry');
+  if(retry)retry.hidden=!taskLoadFailed;
   renderTasks();
 }
 let taskSaving=false;
@@ -2494,6 +2514,14 @@ async function deleteTask(id){
   loadTasks();
 }
 function renderTasks(){
+  if(!tasksLoaded&&taskLoadFailed){
+    for(const id of ['taskStats','taskDailyTodo']){
+      const el=document.getElementById(id);if(el)el.innerHTML='';
+    }
+    const kanban=document.getElementById('taskKanban');
+    if(kanban)kanban.innerHTML='<p>Tasks could not be loaded. Retry to see your board.</p>';
+    return;
+  }
   const todo=tasksCache.filter(t=>t.status==='todo');
   const prog=tasksCache.filter(t=>t.status==='in_progress');
   const done=tasksCache.filter(t=>t.status==='done');

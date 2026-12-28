@@ -419,6 +419,7 @@ notebook:`<h2 class="panel-title">📋 Notebook</h2>
 <div id="taskSaveStatus" role="status" aria-live="polite" style="font-size:12px;color:#d4c4f0;margin-bottom:12px"></div>
 <div id="taskLoadStatus" role="status" aria-live="polite" style="font-size:12px;color:#e879f9;margin-bottom:12px"></div>
 <button id="taskLoadRetry" onclick="loadTasks()" hidden>Retry loading tasks</button>
+<div id="taskDeleteStatus" role="status" aria-live="polite" style="font-size:12px;color:#d4c4f0;margin-bottom:12px"></div>
 <div id="taskDailyTodo"></div>
 <div id="taskStats" class="stats"></div>
 <div id="taskKanban" class="grid3"></div>
@@ -2433,6 +2434,7 @@ async function deleteJournal(id,button){
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&document.activeElement?.id==='journalInput'){if(e.isComposing||e.keyCode===229)return;addJournalEntry()}});
 
 // Tasks (Supabase)
+const taskDeleting=new Set();
 let tasksCache=[];
 let tasksLoaded=false;
 let taskLoadFailed=false;
@@ -2508,10 +2510,27 @@ async function revertTask(id){
   await sbUpdate('tasks',id,patch);
   loadTasks();
 }
-async function deleteTask(id){
-  if(!confirm('Delete this task?'))return;
-  await sbDelete('tasks',id);
-  loadTasks();
+async function deleteTask(id,button){
+  const key=String(id);
+  if(taskDeleting.has(key)||!confirm('Delete this task?'))return;
+  taskDeleting.add(key);
+  if(button)button.disabled=true;
+  const status=document.getElementById('taskDeleteStatus');
+  if(status)status.textContent='Deleting task…';
+  try{
+    const response=await sbDelete('tasks',id);
+    if(!response.ok)throw new Error('Task deletion rejected');
+    if(status)status.textContent='Task deleted.';
+    loadTasks();
+  }catch(e){
+    if(status)status.textContent='Could not delete task. Your task is kept — try again.';
+  }finally{
+    taskDeleting.delete(key);
+    if(button)button.disabled=false;
+    document.querySelectorAll('[data-task-delete-id]').forEach(control=>{
+      if(control.dataset.taskDeleteId===key)control.disabled=false;
+    });
+  }
 }
 function renderTasks(){
   if(!tasksLoaded&&taskLoadFailed){
@@ -2554,7 +2573,7 @@ function renderTasks(){
       const dueStr=t.due_date?'<div style="font-size:10px;color:'+dueColor+';margin-top:4px;'+(isOverdue?'font-weight:600':'')+'">'+duePrefix+escapeHtml(t.due_date)+'</div>':'';
       const advBtn=allowAdvance?'<span style="cursor:pointer;font-size:14px;margin-right:4px" onclick="advanceTask('+actionArg+')" title="Advance">→</span>':'';
       const revBtn=allowRevert?'<span style="cursor:pointer;font-size:14px;margin-right:4px" onclick="revertTask('+actionArg+')" title="Move back">←</span>':'';
-      const delBtn='<span style="cursor:pointer;font-size:14px;color:#ef4444;opacity:0.5" onclick="deleteTask('+actionArg+')" title="Delete">×</span>';
+      const delBtn='<button aria-label="Delete task" data-task-delete-id="'+escapeHtml(t.id)+'" '+(taskDeleting.has(String(t.id))?'disabled':'')+' style="background:none;border:none;padding:0;cursor:pointer;font-size:14px;color:#ef4444;opacity:0.5" onclick="deleteTask('+actionArg+',this)" title="Delete">×</button>';
       const overdueStyle=isOverdue?'border-left:3px solid #ef4444;':'';
       html+='<div class="kanban-item" style="'+overdueStyle+'"><div style="display:flex;justify-content:space-between;align-items:start"><span>'+escapeHtml(t.title)+'</span><span style="display:flex;gap:2px">'+revBtn+advBtn+delBtn+'</span></div>'+
         (t.tag?'<br><span class="tag tag-'+safeTagClass(t.tag)+'">'+escapeHtml(t.tag)+'</span>':'')+dueStr+'</div>';

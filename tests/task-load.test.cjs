@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const html = fs.readFileSync('index.html', 'utf8');
-const source = html.slice(html.indexOf('let tasksCache=[];'), html.indexOf('let taskSaving=false;')) +
+const source = html.slice(html.indexOf('const taskDeleting=new Set();'), html.indexOf('let taskSaving=false;')) +
   html.slice(html.indexOf('function renderTasks(){'), html.indexOf('// Book Progress Tracker'));
 const tasks = [{ id: 'one', title: 'Finish chapter', status: 'todo', tag: 'book', due_date: '2026-12-26' }];
 const response = value => ({ ok: true, json: async () => value });

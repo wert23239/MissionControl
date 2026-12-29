@@ -419,6 +419,7 @@ notebook:`<h2 class="panel-title">📋 Notebook</h2>
 <div id="taskSaveStatus" role="status" aria-live="polite" style="font-size:12px;color:#d4c4f0;margin-bottom:12px"></div>
 <div id="taskLoadStatus" role="status" aria-live="polite" style="font-size:12px;color:#e879f9;margin-bottom:12px"></div>
 <button id="taskLoadRetry" onclick="loadTasks()" hidden>Retry loading tasks</button>
+<div id="taskMoveStatus" role="status" aria-live="polite" style="font-size:12px;color:#d4c4f0;margin-bottom:12px"></div>
 <div id="taskDeleteStatus" role="status" aria-live="polite" style="font-size:12px;color:#d4c4f0;margin-bottom:12px"></div>
 <div id="taskDailyTodo"></div>
 <div id="taskStats" class="stats"></div>
@@ -2435,6 +2436,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&document.activeEleme
 
 // Tasks (Supabase)
 const taskDeleting=new Set();
+const taskMoving=new Set();
 let tasksCache=[];
 let tasksLoaded=false;
 let taskLoadFailed=false;
@@ -2492,23 +2494,32 @@ async function addTask(){
   }
 }
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&document.activeElement?.id==='taskInput'){if(e.isComposing||e.keyCode===229)return;addTask()}});
-async function advanceTask(id){
-  const t=tasksCache.find(x=>x.id===id);if(!t)return;
-  const next=t.status==='todo'?'in_progress':t.status==='in_progress'?'done':null;
-  if(!next)return;
-  const patch={status:next};
-  if(next==='done')patch.completed_at=new Date().toISOString();
-  await sbUpdate('tasks',id,patch);
-  loadTasks();
-}
-async function revertTask(id){
-  const t=tasksCache.find(x=>x.id===id);if(!t)return;
-  const prev=t.status==='done'?'in_progress':t.status==='in_progress'?'todo':null;
-  if(!prev)return;
-  const patch={status:prev};
-  if(prev!=='done')patch.completed_at=null;
-  await sbUpdate('tasks',id,patch);
-  loadTasks();
+async function advanceTask(id){return moveTask(id,1);}
+async function revertTask(id){return moveTask(id,-1);}
+async function moveTask(id,direction){
+  const key=String(id);
+  if(taskMoving.has(key))return;
+  const t=tasksCache.find(x=>String(x.id)===key);if(!t)return;
+  const states=['todo','in_progress','done'];
+  const current=states.indexOf(t.status);
+  const next=states[current+direction];
+  if(current<0||!next)return;
+  const patch={status:next,completed_at:next==='done'?new Date().toISOString():null};
+  const status=document.getElementById('taskMoveStatus');
+  taskMoving.add(key);
+  renderTasks();
+  if(status)status.textContent='Updating task…';
+  try{
+    const response=await sbUpdate('tasks',id,patch);
+    if(!response.ok)throw new Error('Task update rejected');
+    if(status)status.textContent='Task updated.';
+    await loadTasks();
+  }catch(e){
+    if(status)status.textContent='Could not move task. Its status is unchanged — try again.';
+  }finally{
+    taskMoving.delete(key);
+    renderTasks();
+  }
 }
 async function deleteTask(id,button){
   const key=String(id);
@@ -2557,7 +2568,7 @@ function renderTasks(){
   if(dailyEl){
     if(daily.length){
       dailyEl.innerHTML='<div class="card" style="margin-bottom:16px;border-left:3px solid #f59e0b;padding:14px 18px"><div style="font-size:11px;color:#f59e0b;font-weight:600;margin-bottom:8px">📌 TODAY\'S TASKS</div>'+
-        daily.map(t=>'<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:13px;color:#d4c4f0"><span style="cursor:pointer" onclick="advanceTask('+taskActionArg(t.id)+')">○</span> '+escapeHtml(t.title)+' <span class="tag tag-'+safeTagClass(t.tag)+'">'+escapeHtml(t.tag||'')+'</span></div>').join('')+'</div>';
+        daily.map(t=>'<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:13px;color:#d4c4f0"><button aria-label="Advance task" '+(taskMoving.has(String(t.id))?'disabled':'')+' style="background:none;border:none;padding:0;color:inherit;cursor:pointer" onclick="advanceTask('+taskActionArg(t.id)+')">○</button> '+escapeHtml(t.title)+' <span class="tag tag-'+safeTagClass(t.tag)+'">'+escapeHtml(t.tag||'')+'</span></div>').join('')+'</div>';
     } else dailyEl.innerHTML='';
   }
   // Kanban
@@ -2571,8 +2582,8 @@ function renderTasks(){
       const dueColor=isOverdue?'#ef4444':'#665c78';
       const duePrefix=isOverdue?'⚠️ Overdue · ':'📅 ';
       const dueStr=t.due_date?'<div style="font-size:10px;color:'+dueColor+';margin-top:4px;'+(isOverdue?'font-weight:600':'')+'">'+duePrefix+escapeHtml(t.due_date)+'</div>':'';
-      const advBtn=allowAdvance?'<span style="cursor:pointer;font-size:14px;margin-right:4px" onclick="advanceTask('+actionArg+')" title="Advance">→</span>':'';
-      const revBtn=allowRevert?'<span style="cursor:pointer;font-size:14px;margin-right:4px" onclick="revertTask('+actionArg+')" title="Move back">←</span>':'';
+      const advBtn=allowAdvance?'<button aria-label="Advance task" '+(taskMoving.has(String(t.id))?'disabled':'')+' style="background:none;border:none;padding:0;color:inherit;cursor:pointer;font-size:14px;margin-right:4px" onclick="advanceTask('+actionArg+')" title="Advance">→</button>':'';
+      const revBtn=allowRevert?'<button aria-label="Move task back" '+(taskMoving.has(String(t.id))?'disabled':'')+' style="background:none;border:none;padding:0;color:inherit;cursor:pointer;font-size:14px;margin-right:4px" onclick="revertTask('+actionArg+')" title="Move back">←</button>':'';
       const delBtn='<button aria-label="Delete task" data-task-delete-id="'+escapeHtml(t.id)+'" '+(taskDeleting.has(String(t.id))?'disabled':'')+' style="background:none;border:none;padding:0;cursor:pointer;font-size:14px;color:#ef4444;opacity:0.5" onclick="deleteTask('+actionArg+',this)" title="Delete">×</button>';
       const overdueStyle=isOverdue?'border-left:3px solid #ef4444;':'';
       html+='<div class="kanban-item" style="'+overdueStyle+'"><div style="display:flex;justify-content:space-between;align-items:start"><span>'+escapeHtml(t.title)+'</span><span style="display:flex;gap:2px">'+revBtn+advBtn+delBtn+'</span></div>'+

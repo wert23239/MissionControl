@@ -1758,7 +1758,12 @@ async function syncFromSupabase(){
   try{
     const [cal,notes,dj,bingo]=await Promise.all([sbGet('calendar'),sbGet('notes'),sbGet('dj'),sbGet('bingo')]);
     if(cal.length)localStorage.setItem('mc-cal',JSON.stringify(cal));
-    if(notes.length)localStorage.setItem('mc-notes',JSON.stringify(notes.map(n=>({text:n.text,cat:n.cat,time:n.created_at,id:n.id}))));
+    if(notes.length){
+      // Book checklist completion is browser-local; refreshing cloud text must not erase it.
+      // Read after the fetch so checkmarks changed during sync are preserved too.
+      const completed=new Map(getNotes().filter(n=>n.id!=null).map(n=>[String(n.id),!!n.done]));
+      localStorage.setItem('mc-notes',JSON.stringify(notes.map(n=>({text:n.text,cat:n.cat,time:n.created_at,id:n.id,done:completed.get(String(n.id))||false}))));
+    }
     if(dj.length){
       djCache=dj.map(d=>({id:d.id,song:d.song,genre:d.genre||'Other',done:d.done||false,bpm:d.bpm||'',quality:d.quality||'',art:d.art||'',size:d.size||'',added_by:d.added_by||'Gatsby',time:d.created_at||'',source:d.source||''}));
     }

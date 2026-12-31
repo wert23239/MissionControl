@@ -63,3 +63,26 @@ test('old caches without completion and malformed caches still refresh normally'
     assert.equal(app.notes[0].done, false);
   }
 });
+
+test('cloud refresh retains browser-only fallback notes, including identical text', async () => {
+  const local = { text: 'Same chapter', cat: 'Book', time: 'local date', done: true };
+  const app = mount(async () => [{ id: 'cloud', text: 'Same chapter', cat: 'Book', created_at: 'cloud date' }],
+    [local, { id: 'removed', text: 'Previously synced note' }]);
+  await app.sync();
+  assert.deepEqual(app.notes, [local, { id: 'cloud', text: 'Same chapter', cat: 'Book', time: 'cloud date', done: false }]);
+  await app.sync();
+  assert.equal(app.notes.length, 2, 'repeated refresh must not duplicate local notes');
+});
+
+test('browser-only notes added or deleted during a pending refresh use the latest cache', async () => {
+  let resolve;
+  const app = mount(() => new Promise(finish => { resolve = finish; }), [{ text: 'Deleted locally', cat: 'General' }]);
+  const pending = app.sync();
+  const added = { text: 'Saved while offline', cat: 'Ideas', time: 'now' };
+  app.notes = [added];
+  resolve([{ id: 'cloud', text: 'Cloud note', cat: 'General' }]);
+  await pending;
+  assert.deepEqual(app.notes[0], added);
+  assert.equal(app.notes.length, 2);
+  assert.ok(!app.notes.some(n => n.text === 'Deleted locally'));
+});

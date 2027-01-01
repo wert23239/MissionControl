@@ -2305,7 +2305,24 @@ async function deleteNote(i,button){
     renderNotes();
   }
 }
-function toggleNote(i){const n=getNotes();n[i].done=!n[i].done;saveNotes(n);renderNotes()}
+function toggleNote(i,checkbox){
+  const notes=getNotes();
+  const note=notes[i];if(!note)return;
+  const previous=!!note.done;
+  const status=document.getElementById('noteSaveStatus');
+  note.done=!previous;
+  try{
+    saveNotes(notes);
+  }catch(e){
+    // The browser already flipped the control. Roll it back without replacing
+    // the focused checkbox or pretending an unsaved change was persisted.
+    if(checkbox)checkbox.checked=previous;
+    if(status)status.textContent='Could not save checklist change. Your previous checkmark is kept — try again.';
+    return;
+  }
+  if(status)status.textContent='Checklist change saved in this browser.';
+  renderNotes();
+}
 
 function renderNotes(){
   const notes=getNotes();
@@ -2331,7 +2348,7 @@ function renderNotes(){
     const isBook=n.cat==='Book';
     const checked=n.done?'checked':'';
     const strike=n.done?'text-decoration:line-through;opacity:0.5':'';
-    const cb=isBook?`<input type="checkbox" ${checked} onchange="toggleNote(${idx})" style="cursor:pointer;accent-color:#e879f9;min-width:18px;min-height:18px">`:'';
+    const cb=isBook?`<input type="checkbox" ${checked} onchange="toggleNote(${idx},this)" style="cursor:pointer;accent-color:#e879f9;min-width:18px;min-height:18px">`:'';
     const text=String(n.text||'');
     const long=text.length>120;
     const preview=long?escapeHtml(text.split(/[.|!|?|\n]/)[0]):'';

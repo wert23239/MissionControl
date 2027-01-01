@@ -75,7 +75,7 @@ test('filtered note actions retain original storage indices rather than search-r
   app.search.value = 'find';
   app.render();
   assert.match(app.list.innerHTML, /deleteNote\(1,this\)/);
-  assert.match(app.list.innerHTML, /toggleNote\(1\)/);
+  assert.match(app.list.innerHTML, /toggleNote\(1,this\)/);
   assert.doesNotMatch(app.list.innerHTML, /deleteNote\(0,this\)/);
 });
 

@@ -1749,7 +1749,7 @@ function localDateKey(date=new Date()){
   const d=String(date.getDate()).padStart(2,'0');
   return `${y}-${m}-${d}`;
 }
-async function sbGet(table){const r=await fetch(SB_URL+'/rest/v1/'+table+'?order=id',{headers:sbHeaders});return r.ok?r.json():[];}
+async function sbGet(table){const r=await fetch(SB_URL+'/rest/v1/'+table+'?order=id',{headers:sbHeaders});if(!r.ok)throw new Error('Could not load '+table+' ('+r.status+')');return r.json();}
 async function sbInsert(table,data){return fetch(SB_URL+'/rest/v1/'+table,{method:'POST',headers:{...sbHeaders,'Prefer':'return=representation'},body:JSON.stringify(data)}).then(r=>r.json());}
 async function sbDelete(table,id){return fetch(SB_URL+'/rest/v1/'+table+'?id=eq.'+encodeURIComponent(id),{method:'DELETE',headers:sbHeaders});}
 async function sbUpdate(table,id,data){return fetch(SB_URL+'/rest/v1/'+table+'?id=eq.'+encodeURIComponent(id),{method:'PATCH',headers:{...sbHeaders,'Prefer':'return=representation'},body:JSON.stringify(data)});}
@@ -1758,7 +1758,8 @@ async function syncFromSupabase(){
   try{
     const [cal,notes,dj,bingo]=await Promise.all([sbGet('calendar'),sbGet('notes'),sbGet('dj'),sbGet('bingo')]);
     if(cal.length)localStorage.setItem('mc-cal',JSON.stringify(cal));
-    if(notes.length){
+    // An empty successful snapshot is authoritative too (e.g. deleted on another device).
+    if(Array.isArray(notes)){
       // Book checklist completion is browser-local; refreshing cloud text must not erase it.
       // Read after the fetch so checkmarks changed during sync are preserved too.
       const cached=getNotes();
